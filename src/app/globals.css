@@ -11,8 +11,11 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  /* Manrope also needs the cyrillic subset (see layout.tsx) so Bulgarian lyrics render in it. */
   --font-sans: var(--font-manrope), var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+  /* Used for lyrics and answers in the game: Nunito is rounded, open and easy to read at a glance. */
+  --font-game: var(--font-nunito), var(--font-manrope), system-ui, sans-serif;
 }
 
 /* Always dark (no light-mode switch): dark scrollbars + form controls too. */
@@ -29,4 +32,56 @@ body {
 
 ::selection {
   background: rgb(var(--accent-rgb) / 0.35);
+}
+
+/* Visible keyboard focus, tinted by the current album colour. */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* --- Motion ------------------------------------------------------------- */
+
+@keyframes lyricify-shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-6px); }
+  40% { transform: translateX(6px); }
+  60% { transform: translateX(-4px); }
+  80% { transform: translateX(3px); }
+}
+
+@keyframes lyricify-pop {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.025); }
+  100% { transform: scale(1); }
+}
+
+@keyframes lyricify-drain {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0); }
+}
+
+@keyframes lyricify-drift {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(4%, 6%, 0) scale(1.12); }
+}
+
+.anim-shake { animation: lyricify-shake 0.4s ease; }
+.anim-pop { animation: lyricify-pop 0.35s ease; }
+.anim-drift { animation: lyricify-drift 18s ease-in-out infinite; }
+.anim-drain {
+  transform-origin: left center;
+  animation: lyricify-drain var(--drain-ms, 2600ms) linear forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .anim-shake,
+  .anim-pop,
+  .anim-drift {
+    animation: none;
+  }
+  .anim-drain {
+    animation: none;
+    transform: scaleX(0);
+  }
 }

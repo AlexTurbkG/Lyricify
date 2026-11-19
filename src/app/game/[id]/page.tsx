@@ -2,17 +2,23 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
+import { motion } from 'framer-motion';
 import MultipleChoice from '@/components/MultipleChoice';
 import FinishLyric from '@/components/FinishLyric';
 import ThemeBackdrop from '@/components/ThemeBackdrop';
 import { useAlbumTheme, themeStyle } from '@/lib/albumTheme';
-import { ArrowLeft, Volume2, RotateCw } from 'lucide-react';
+import { ArrowLeft, Volume2, RotateCw, Flame } from 'lucide-react';
 
 interface GameData {
   targetTrack: { id: string; title: string; artist: string; albumArt?: string; previewUrl?: string | null };
   mode1: { snippet: string; options: { title: string; artist: string }[] };
   mode2: { promptLine: string; nextPhrase: string; contextLines?: string[] };
 }
+
+const MODES = [
+  { id: 1, label: 'Multiple choice' },
+  { id: 2, label: 'Finish the lyric' },
+] as const;
 
 // Any 200 response that isn't shaped like a game round (e.g. a JSON array from
 // the wrong route) must not crash the page.
@@ -28,6 +34,22 @@ function isGameData(d: any): d is GameData {
   );
 }
 
+function RoundSkeleton() {
+  return (
+    <div className="w-full max-w-xl space-y-4" aria-busy="true">
+      <div className="animate-pulse space-y-3 rounded-3xl border border-white/10 bg-black/30 p-8">
+        <div className="h-3 w-1/3 rounded bg-white/10" />
+        <div className="h-6 w-full rounded bg-white/10" />
+        <div className="h-6 w-4/5 rounded bg-white/10" />
+      </div>
+      {Array.from({ length: 4 }).map((_, i) => (
+        <div key={i} className="h-[4.5rem] animate-pulse rounded-2xl border border-white/5 bg-white/[0.05]" />
+      ))}
+      <p className="sr-only">Loading the next lyric challenge</p>
+    </div>
+  );
+}
+
 export default function GameRoom() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
@@ -35,6 +57,7 @@ export default function GameRoom() {
   const [error, setError] = useState<string | null>(null);
   const [mode, setMode] = useState<1 | 2>(1);
   const [score, setScore] = useState(0);
+  const [streak, setStreak] = useState(0);
   const [round, setRound] = useState(1);
   const [attempt, setAttempt] = useState(0);
   const lastTrackId = useRef<string | null>(null);
@@ -78,76 +101,123 @@ export default function GameRoom() {
   }, [id, round, attempt]);
 
   const handleAnswer = (isCorrect: boolean, points?: number) => {
-    setScore((prev) => prev + (points ?? (isCorrect ? 100 : 0)));
+    const earned = points ?? (isCorrect ? 100 : 0);
+    setScore((prev) => prev + earned);
+    // The streak keeps going as long as the round earned points (a "so close" counts).
+    setStreak((prev) => (earned > 0 ? prev + 1 : 0));
     setRound((prev) => prev + 1);
   };
 
   return (
     <main
-      className="relative min-h-screen overflow-hidden bg-[#121212] text-white p-6 flex flex-col items-center"
+      className="relative flex min-h-screen flex-col items-center overflow-hidden bg-[#121212] px-4 py-6 font-game text-white sm:p-6"
       style={themeStyle(theme)}
     >
       <ThemeBackdrop />
 
-      <div className="relative z-10 w-full flex flex-col items-center">
-        <div className="w-full max-w-2xl flex justify-between items-center mb-8">
-          <button onClick={() => router.push('/')} className="flex items-center gap-2 text-gray-300 hover:text-white text-sm">
-            <ArrowLeft className="w-4 h-4" /> Exit
-          </button>
-          <div className="flex gap-2 bg-[#181818]/90 p-1 rounded-lg border border-white/10 text-xs">
-            {([1, 2] as const).map((m) => (
-              <button
-                key={m}
-                onClick={() => setMode(m)}
-                className={`px-3 py-1.5 rounded-md font-semibold transition ${mode === m ? 'text-black' : 'text-gray-400 hover:text-white'}`}
-                style={mode === m ? { backgroundColor: 'var(--accent)' } : undefined}
+      <div className="relative z-10 flex w-full flex-col items-center">
+        <div className="mb-6 w-full max-w-xl space-y-4">
+          <div className="flex items-center justify-between">
+            <button
+              onClick={() => router.push('/')}
+              className="flex items-center gap-2 rounded-full py-1 pr-3 text-sm font-semibold text-gray-300 transition hover:text-white"
+            >
+              <ArrowLeft className="h-4 w-4" aria-hidden /> Exit
+            </button>
+            <div className="text-right leading-none">
+              <p className="mb-1 text-xs font-semibold text-gray-300">Score</p>
+              <motion.p
+                key={score}
+                initial={{ scale: 1.3 }}
+                animate={{ scale: 1 }}
+                className="origin-right text-3xl font-extrabold tabular-nums"
+                style={{ color: 'var(--accent)' }}
               >
-                {m === 1 ? 'Multiple Choice' : 'Finish Lyric'}
-              </button>
-            ))}
+                {score}
+              </motion.p>
+            </div>
           </div>
-          <div className="text-right">
-            <p className="text-xs text-gray-300">Score</p>
-            <p className="text-xl font-bold" style={{ color: 'var(--accent)' }}>{score}</p>
+
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex rounded-full border border-white/10 bg-black/40 p-1 text-sm backdrop-blur">
+              {MODES.map((m) => (
+                <button
+                  key={m.id}
+                  onClick={() => setMode(m.id)}
+                  aria-pressed={mode === m.id}
+                  className="relative rounded-full px-3.5 py-2 font-bold transition-colors sm:px-4"
+                >
+                  {mode === m.id && (
+                    <motion.span
+                      layoutId="mode-pill"
+                      className="absolute inset-0 rounded-full"
+                      style={{ backgroundColor: 'var(--accent)' }}
+                      transition={{ type: 'spring', stiffness: 500, damping: 35 }}
+                    />
+                  )}
+                  <span className={`relative ${mode === m.id ? 'text-black' : 'text-gray-300 hover:text-white'}`}>
+                    {m.label}
+                  </span>
+                </button>
+              ))}
+            </div>
+
+            <div className="flex items-center gap-2 text-sm font-semibold text-gray-300">
+              <span className="whitespace-nowrap">Round {round}</span>
+              {streak >= 2 && (
+                <motion.span
+                  key={streak}
+                  initial={{ scale: 0.7 }}
+                  animate={{ scale: 1 }}
+                  className="flex items-center gap-1 rounded-full px-2.5 py-1 font-extrabold text-black"
+                  style={{ backgroundColor: 'var(--accent)' }}
+                  title={`${streak} rounds in a row`}
+                >
+                  <Flame className="h-3.5 w-3.5" aria-hidden /> {streak}
+                </motion.span>
+              )}
+            </div>
           </div>
         </div>
 
         {error ? (
-          <div className="w-full max-w-xl text-center space-y-4 mt-12">
-            <p className="text-red-400 text-sm bg-red-500/10 border border-red-500/20 rounded-xl p-4">{error}</p>
-            <div className="flex gap-3 justify-center">
+          <div className="mt-8 w-full max-w-xl space-y-4 text-center">
+            <p className="rounded-2xl border border-red-500/20 bg-red-500/10 p-4 text-sm text-red-300">{error}</p>
+            <div className="flex justify-center gap-3">
               <button
                 onClick={() => setAttempt((a) => a + 1)}
-                className="flex items-center gap-2 px-4 py-2 text-black font-bold text-sm rounded-xl hover:brightness-110 transition"
+                className="flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-extrabold text-black transition hover:brightness-110"
                 style={{ backgroundColor: 'var(--accent)' }}
               >
-                <RotateCw className="w-4 h-4" /> Try again
+                <RotateCw className="h-4 w-4" aria-hidden /> Try again
               </button>
               <button
                 onClick={() => router.push('/')}
-                className="px-4 py-2 bg-[#282828] text-white font-semibold text-sm rounded-xl hover:bg-[#333333] transition"
+                className="rounded-full bg-white/[0.08] px-5 py-2.5 text-sm font-bold text-white transition hover:bg-white/[0.14]"
               >
                 Back to playlists
               </button>
             </div>
           </div>
         ) : gameData ? (
-          <div className="w-full max-w-xl space-y-6">
+          <div className="w-full max-w-xl space-y-4">
             {gameData.targetTrack.previewUrl && (
-              <div className="bg-[#181818] p-3 rounded-xl border border-white/5 flex items-center justify-between">
-                <div className="flex items-center gap-2 text-xs text-gray-400">
-                  <Volume2 className="w-4 h-4" style={{ color: 'var(--accent)' }} /> Audio Preview Snippet
+              <div className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-black/35 p-3 backdrop-blur-md">
+                <div className="flex items-center gap-2 text-sm text-gray-300">
+                  <Volume2 className="h-4 w-4" style={{ color: 'var(--accent)' }} aria-hidden /> Audio preview
                 </div>
                 <audio controls src={gameData.targetTrack.previewUrl} className="h-8 max-w-[200px]" />
               </div>
             )}
 
             {mode === 1 ? (
-              // The song's name and cover stay hidden here - that's the answer.
+              // The song's name and cover stay hidden until the player answers.
               <MultipleChoice
                 key={round}
                 snippet={gameData.mode1.snippet}
                 correctTitle={gameData.targetTrack.title}
+                correctArtist={gameData.targetTrack.artist}
+                albumArt={gameData.targetTrack.albumArt}
                 options={gameData.mode1.options}
                 onAnswer={handleAnswer}
               />
@@ -165,7 +235,7 @@ export default function GameRoom() {
             )}
           </div>
         ) : (
-          <p className="text-gray-400 animate-pulse mt-20">Loading next lyric challenge...</p>
+          <RoundSkeleton />
         )}
       </div>
     </main>

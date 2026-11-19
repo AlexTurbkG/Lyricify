@@ -27,9 +27,9 @@ interface Outcome {
 }
 
 const TONE: Record<Verdict | 'skipped', { box: string; text: string; label: string }> = {
-  correct: { box: 'bg-[#1DB954]/15 border-[#1DB954]/60', text: 'text-[#1DB954]', label: 'Nailed it' },
+  correct: { box: 'bg-emerald-500/15 border-emerald-400/60', text: 'text-emerald-300', label: 'Nailed it' },
   close: { box: 'bg-amber-400/10 border-amber-400/50', text: 'text-amber-300', label: 'So close' },
-  wrong: { box: 'bg-red-500/10 border-red-500/50', text: 'text-red-400', label: 'Not quite' },
+  wrong: { box: 'bg-red-500/10 border-red-500/50', text: 'text-red-300', label: 'Not quite' },
   skipped: { box: 'bg-white/5 border-white/15', text: 'text-gray-300', label: 'Skipped' },
 };
 
@@ -93,33 +93,39 @@ export default function FinishLyric({
 
   return (
     <motion.div
-      initial={{ opacity: 0, y: 15 }}
+      initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
-      className="space-y-5 w-full max-w-xl mx-auto"
+      transition={{ duration: 0.25 }}
+      className="mx-auto w-full max-w-xl space-y-4 font-game"
     >
       {songTitle && (
-        <div className="flex items-center gap-3 bg-[#181818]/80 border border-white/10 rounded-2xl p-3 backdrop-blur">
+        <div className="flex items-center gap-3 rounded-2xl border border-white/10 bg-black/35 p-3 backdrop-blur-md">
           {albumArt ? (
-            <img src={albumArt} alt="" className="w-12 h-12 rounded-lg object-cover shadow-lg" />
+            <img src={albumArt} alt="" className="h-12 w-12 rounded-xl object-cover shadow-lg" />
           ) : (
-            <div className="w-12 h-12 rounded-lg bg-[#282828]" />
+            <div className="h-12 w-12 rounded-xl bg-[#282828]" />
           )}
           <div className="min-w-0">
-            <p className="text-[10px] uppercase tracking-wider font-bold" style={{ color: 'var(--accent)' }}>
+            <p className="text-xs font-bold" style={{ color: 'var(--accent)' }}>
               Now playing
             </p>
-            <p className="font-bold text-white truncate">{songTitle}</p>
-            {artist && <p className="text-xs text-gray-400 truncate">{artist}</p>}
+            <p className="truncate font-bold text-white">{songTitle}</p>
+            {artist && <p className="truncate text-sm text-gray-400">{artist}</p>}
           </div>
         </div>
       )}
 
-      <div className="bg-[#181818] p-7 rounded-2xl border border-white/10 shadow-2xl space-y-4">
+      <div className="relative space-y-4 rounded-3xl border border-white/10 bg-black/35 px-6 py-7 shadow-2xl backdrop-blur-md sm:px-8">
+        <span
+          aria-hidden
+          className="absolute bottom-6 left-0 top-6 w-1.5 rounded-r-full transition-colors duration-700"
+          style={{ backgroundColor: 'var(--accent)' }}
+        />
         <div className="flex items-center justify-between">
-          <span className="text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--accent)' }}>
+          <span className="text-sm font-bold" style={{ color: 'var(--accent)' }}>
             Finish the next line
           </span>
-          <span className="text-[11px] text-gray-400 bg-white/5 rounded-full px-2.5 py-0.5">
+          <span className="rounded-full bg-white/10 px-2.5 py-0.5 text-xs text-gray-300">
             {wordCount(nextPhrase)} words
           </span>
         </div>
@@ -127,23 +133,25 @@ export default function FinishLyric({
         {contextLines.length > 0 && (
           <div className="space-y-1">
             {contextLines.map((line, i) => (
-              <p key={i} className="text-sm text-gray-500 leading-snug">
+              <p key={i} className="text-base leading-snug text-gray-500">
                 {line}
               </p>
             ))}
           </div>
         )}
 
-        <p className="text-xl md:text-2xl font-serif text-white leading-snug">“{promptLine}”</p>
+        <p className="text-balance text-2xl font-bold leading-snug text-white sm:text-[1.75rem]">{promptLine}</p>
 
         {!outcome && (
-          <p className="text-xl font-serif italic" style={{ color: 'var(--accent)' }}>
+          <div className="border-b-2 border-dashed border-white/20 pb-2">
             {hintUsed ? (
-              <span className="font-mono not-italic text-base tracking-wide">{hintFor(nextPhrase)}</span>
+              <span className="font-mono text-base tracking-wide" style={{ color: 'var(--accent)' }}>
+                {hintFor(nextPhrase)}
+              </span>
             ) : (
-              '…'
+              <span className="text-lg text-gray-500">…</span>
             )}
-          </p>
+          </div>
         )}
       </div>
 
@@ -158,7 +166,7 @@ export default function FinishLyric({
             autoComplete="off"
             autoCapitalize="off"
             spellCheck={false}
-            className="w-full px-5 py-4 bg-[#282828] text-white rounded-xl border border-white/10 focus:outline-none transition"
+            className="w-full rounded-2xl border border-white/10 bg-white/[0.08] px-5 py-4 text-lg text-white placeholder-gray-500 transition focus:border-[var(--accent)] focus:outline-none"
             style={{ caretColor: 'var(--accent)' }}
           />
         )}
@@ -167,16 +175,18 @@ export default function FinishLyric({
           <motion.div
             initial={{ opacity: 0, scale: 0.97 }}
             animate={{ opacity: 1, scale: 1 }}
-            className={`rounded-2xl border p-5 space-y-3 ${tone.box}`}
+            className={`space-y-3 rounded-2xl border p-5 ${tone.box}`}
           >
             <div className="flex items-center justify-between">
-              <p className={`text-xs font-bold uppercase tracking-wider ${tone.text}`}>{tone.label}</p>
+              <p className={`text-sm font-extrabold ${tone.text}`}>{tone.label}</p>
               <p className="text-sm font-bold text-white">
                 +{outcome.points}
-                {hintUsed && !outcome.skipped && <span className="text-xs text-gray-400 font-normal"> (hint −{HINT_PENALTY})</span>}
+                {hintUsed && !outcome.skipped && (
+                  <span className="text-xs font-normal text-gray-400"> (hint −{HINT_PENALTY})</span>
+                )}
               </p>
             </div>
-            <p className="text-lg font-serif leading-relaxed">
+            <p className="text-xl font-bold leading-relaxed">
               {outcome.words.map((w, i) => (
                 <span
                   key={i}
@@ -184,8 +194,8 @@ export default function FinishLyric({
                     !w.scored
                       ? 'text-gray-300'
                       : w.matched
-                        ? 'text-[#1DB954]'
-                        : 'text-red-400 underline decoration-red-400/40 underline-offset-4'
+                        ? 'text-emerald-300'
+                        : 'text-red-300 underline decoration-red-300/40 underline-offset-4'
                   }
                 >
                   {w.text}{' '}
@@ -193,8 +203,8 @@ export default function FinishLyric({
               ))}
             </p>
             {outcome.answer && (
-              <p className="text-xs text-gray-400">
-                You wrote: <span className="text-gray-300">{outcome.answer}</span>
+              <p className="text-sm text-gray-400">
+                You wrote: <span className="text-gray-200">{outcome.answer}</span>
               </p>
             )}
           </motion.div>
@@ -207,34 +217,34 @@ export default function FinishLyric({
                 type="button"
                 onClick={() => setHintUsed(true)}
                 disabled={hintUsed}
-                className="flex items-center gap-1.5 px-4 py-3.5 bg-[#282828] text-gray-200 text-sm font-semibold rounded-xl hover:bg-[#333333] transition disabled:opacity-40"
+                className="flex items-center gap-1.5 rounded-2xl bg-white/[0.08] px-4 py-3.5 text-sm font-bold text-gray-100 transition hover:bg-white/[0.14] disabled:opacity-40"
               >
-                <Lightbulb className="w-4 h-4" /> Hint <span className="text-xs text-gray-400">−{HINT_PENALTY}</span>
+                <Lightbulb className="h-4 w-4" aria-hidden /> Hint <span className="text-xs text-gray-400">−{HINT_PENALTY}</span>
               </button>
               <button
                 type="button"
                 onClick={skip}
-                className="flex items-center gap-1.5 px-4 py-3.5 bg-[#282828] text-gray-200 text-sm font-semibold rounded-xl hover:bg-[#333333] transition"
+                className="flex items-center gap-1.5 rounded-2xl bg-white/[0.08] px-4 py-3.5 text-sm font-bold text-gray-100 transition hover:bg-white/[0.14]"
               >
-                <SkipForward className="w-4 h-4" /> Skip
+                <SkipForward className="h-4 w-4" aria-hidden /> Skip
               </button>
               <button
                 type="submit"
                 disabled={!input.trim()}
-                className="flex-1 py-3.5 text-black font-bold rounded-xl transition hover:brightness-110 disabled:opacity-50"
+                className="flex-1 rounded-2xl py-3.5 font-extrabold text-black transition hover:brightness-110 disabled:opacity-50"
                 style={{ backgroundColor: 'var(--accent)' }}
               >
-                Submit
+                Check answer
               </button>
             </>
           ) : (
             <button
               ref={nextRef}
               type="submit"
-              className="flex-1 flex items-center justify-center gap-2 py-3.5 text-black font-bold rounded-xl transition hover:brightness-110"
+              className="flex flex-1 items-center justify-center gap-2 rounded-2xl py-3.5 font-extrabold text-black transition hover:brightness-110"
               style={{ backgroundColor: 'var(--accent)' }}
             >
-              Next line <ArrowRight className="w-4 h-4" />
+              Next line <ArrowRight className="h-4 w-4" aria-hidden />
             </button>
           )}
         </div>
