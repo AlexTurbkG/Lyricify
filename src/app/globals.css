@@ -1,0 +1,32 @@
+@import "tailwindcss";
+
+:root {
+  --background: #121212;
+  --foreground: #ffffff;
+  /* Overridden per page by the album-cover theme; Spotify green by default. */
+  --accent: #1db954;
+  --accent-rgb: 29 185 84;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-manrope), var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+/* Always dark (no light-mode switch): dark scrollbars + form controls too. */
+html {
+  color-scheme: dark;
+  background: #121212;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-manrope), var(--font-geist-sans), system-ui, sans-serif;
+}
+
+::selection {
+  background: rgb(var(--accent-rgb) / 0.35);
+}

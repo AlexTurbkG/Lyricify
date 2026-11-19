@@ -2,13 +2,14 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Sparkles, Music, Play, Trash2 } from 'lucide-react';
+import { Sparkles, Music, Play, Trash2, ListMusic } from 'lucide-react';
 
 interface SavedPlaylist {
   id: string;
   name: string;
   coverImage?: string;
   trackCount?: number;
+  totalTracks?: number;
 }
 
 export default function Home() {
@@ -159,30 +160,42 @@ export default function Home() {
               >
                 <button
                   onClick={() => handleDelete(pl.id, pl.name)}
-                  className="absolute top-6 right-6 bg-black/60 hover:bg-red-600 text-white p-2 rounded-lg opacity-0 group-hover:opacity-100 transition"
+                  className="absolute top-6 right-6 z-10 bg-black/60 hover:bg-red-600 text-white p-2 rounded-lg opacity-0 group-hover:opacity-100 transition"
                   title="Delete playlist"
                 >
                   <Trash2 className="w-4 h-4" />
                 </button>
 
-                <div className="w-full aspect-square rounded-lg overflow-hidden bg-[#282828] flex items-center justify-center">
-                  {pl.coverImage ? (
-                    <img src={pl.coverImage} alt={pl.name} loading="lazy" className="w-full h-full object-cover" />
-                  ) : (
-                    <Music className="w-10 h-10 text-gray-600" />
-                  )}
-                </div>
-
-                <div>
-                  <h3 className="font-bold text-white truncate pr-6">{pl.name}</h3>
-                  <p className="text-xs text-gray-400">{pl.trackCount ?? 0} playable tracks</p>
-                </div>
-                <Link
-                  href={`/game/${pl.id}`}
-                  className="w-full py-2 bg-[#282828] hover:bg-[#1DB954] hover:text-black font-semibold text-xs rounded-lg flex items-center justify-center gap-2 transition"
-                >
-                  <Play className="w-3.5 h-3.5 fill-current" /> Play Game
+                <Link href={`/playlist/${pl.id}`} className="block space-y-3">
+                  <div className="w-full aspect-square rounded-lg overflow-hidden bg-[#282828] flex items-center justify-center">
+                    {pl.coverImage ? (
+                      <img src={pl.coverImage} alt={pl.name} loading="lazy" className="w-full h-full object-cover" />
+                    ) : (
+                      <Music className="w-10 h-10 text-gray-600" />
+                    )}
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-white truncate pr-6 hover:underline">{pl.name}</h3>
+                    <p className="text-xs text-gray-400">
+                      {pl.trackCount ?? 0} playable tracks
+                      {pl.totalTracks ? ` · ${pl.totalTracks} imported` : ''}
+                    </p>
+                  </div>
                 </Link>
+                <div className="grid grid-cols-2 gap-2">
+                  <Link
+                    href={`/playlist/${pl.id}`}
+                    className="py-2 bg-[#282828] hover:bg-[#333333] font-semibold text-xs rounded-lg flex items-center justify-center gap-2 transition"
+                  >
+                    <ListMusic className="w-3.5 h-3.5" /> Tracks
+                  </Link>
+                  <Link
+                    href={`/game/${pl.id}`}
+                    className="py-2 bg-[#282828] hover:bg-[#1DB954] hover:text-black font-semibold text-xs rounded-lg flex items-center justify-center gap-2 transition"
+                  >
+                    <Play className="w-3.5 h-3.5 fill-current" /> Play Game
+                  </Link>
+                </div>
               </div>
             ))}
           </div>

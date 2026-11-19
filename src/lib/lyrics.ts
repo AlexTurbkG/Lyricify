@@ -1,5 +1,8 @@
+import { describeNetworkError } from './netError';
+
 function cleanTrackTitle(title: string): string {
   return title
+    .normalize('NFC')
     .replace(/\(feat\..*?\)/gi, '')
     .replace(/\bfeat\..*/gi, '')
     .replace(/\bft\..*/gi, '')
@@ -11,7 +14,10 @@ function cleanTrackTitle(title: string): string {
     .replace(/-\s*.*?(remaster|live|deluxe|version|edition|reissue|mono|stereo|bonus|anniversary).*$/gi, '')
     .replace(/\(.*?\)/g, '')
     .replace(/\[.*?\]/g, '')
-    .replace(/[^a-zA-Z0-9\s]/g, ' ')
+    // Unicode-aware: the old `[^a-zA-Z0-9\s]` turned every Cyrillic/Greek/
+    // accented character into a space, so a title like "Мога да те обичам"
+    // became "" and no lyrics request was ever made.
+    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -20,7 +26,7 @@ function cleanArtistName(artist: string): string {
   return artist
     .split(/[,&/]/)[0]
     .replace(/feat\..*/gi, '')
-    .replace(/[^a-zA-Z0-9\s]/g, ' ')
+    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -83,8 +89,8 @@ export async function fetchLyrics(rawTitle: string, rawArtist: string): Promise<
         }
       }
     }
-  } catch {
-    // network error / timeout - fall through to the next strategy
+  } catch (err) {
+    console.warn(`[lyrics] LRCLIB request failed for "${title}": ${describeNetworkError(err)}`);
   }
 
   // 2. Query LRCLIB Direct Match (exact title/artist)
@@ -100,8 +106,8 @@ export async function fetchLyrics(rawTitle: string, rawArtist: string): Promise<
           if (lines.length >= 4) return lines;
         }
       }
-    } catch {
-      // network error / timeout
+    } catch (err) {
+      console.warn(`[lyrics] LRCLIB request failed for "${title}": ${describeNetworkError(err)}`);
     }
   }
 
@@ -123,8 +129,8 @@ export async function fetchLyrics(rawTitle: string, rawArtist: string): Promise<
         }
       }
     }
-  } catch {
-    // network error / timeout
+  } catch (err) {
+    console.warn(`[lyrics] LRCLIB request failed for "${title}": ${describeNetworkError(err)}`);
   }
 
   return [];

@@ -34,7 +34,17 @@ export async function GET() {
   // so this has to be the raw array, not `{ playlists: [...] }`. Returning
   // the wrapped object was exactly what caused
   // "playlists.map is not a function".
-  return NextResponse.json(db.playlists);
+  // Summaries only: the home page just needs the cards, and sending every
+  // track + every lyric line of every playlist made this response huge.
+  return NextResponse.json(
+    db.playlists.map((p) => ({
+      id: p.id,
+      name: p.name,
+      coverImage: p.coverImage ?? '',
+      trackCount: p.trackCount ?? 0,
+      totalTracks: p.tracks?.length ?? 0,
+    }))
+  );
 }
 
 export async function POST(req: NextRequest) {
@@ -83,8 +93,13 @@ export async function POST(req: NextRequest) {
     const saved = await savePlaylist(playlist);
     return NextResponse.json({ playlist: saved });
   } catch (err: any) {
-    console.error('Failed to import playlist:', err);
-    return NextResponse.json({ error: err?.message || 'Failed to import playlist.' }, { status: 500 });
+    // `err.cause` holds the real reason for low-level failures (a bare
+    // "fetch failed" tells you nothing) - log it so it shows in the terminal.
+    console.error('Failed to import playlist:', err?.message, err?.cause ?? '');
+    return NextResponse.json(
+      { error: err?.message || 'Failed to import playlist.' },
+      { status: err?.httpStatus ?? 500 }
+    );
   }
 }
 
