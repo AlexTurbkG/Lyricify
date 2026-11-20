@@ -32,7 +32,14 @@ export async function updateSession(request: NextRequest) {
     }
   );
 
-  await supabase.auth.getClaims();
+  const { data } = await supabase.auth.getClaims();
+  const claims = data?.claims;
+
+  if (!claims && request.nextUrl.pathname === '/') {
+    return NextResponse.redirect(
+      new URL('/login', request.url)
+    );
+  }
 
   return supabaseResponse;
 }
