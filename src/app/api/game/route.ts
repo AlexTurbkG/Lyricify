@@ -1,7 +1,11 @@
-import { NextResponse } from 'next/server';
-import { readDb } from '@/lib/jsonDb';
 
-const wordCount = (s: string) => s.trim().split(/\s+/).filter(Boolean).length;
+import { NextResponse } from 'next/server';
+import { createClient } from '@/lib/supabase/server';
+import { getPlaylist } from '@/lib/supabaseDb';
+import { fetchLyrics } from '@/lib/lyrics';
+
+const wordCount = (s: string) =>
+  s.trim().split(/\s+/).filter(Boolean).length;
 
 function shuffle<T>(array: T[]): T[] {
   return [...array].sort(() => Math.random() - 0.5);
@@ -9,67 +13,143 @@ function shuffle<T>(array: T[]): T[] {
 
 export async function GET(req: Request) {
   try {
+    // Verify the user is logged in.
+    const supabase = await createClient();
+    const {
+      data: { user },
+      error: authError,
+    } = await supabase.auth.getUser();
+
+    if (authError || !user) {
+      return NextResponse.json(
+        { error: 'Please log in to play.' },
+        { status: 401 }
+      );
+    }
+
     const { searchParams } = new URL(req.url);
     const playlistId = searchParams.get('playlistId');
-    const exclude = searchParams.get('exclude'); // previous round's track id
+    const exclude = searchParams.get('exclude');
 
     if (!playlistId) {
-      return NextResponse.json({ error: 'Playlist ID is required' }, { status: 400 });
-    }
-
-    const db = await readDb();
-    const playlist = db.playlists.find((p: any) => p.id === playlistId);
-
-    if (!playlist) {
-      return NextResponse.json({ error: 'Playlist not found' }, { status: 404 });
-    }
-
-    // Filter tracks in this playlist that have at least 4 valid lyric lines
-    const validTracks = playlist.tracks.filter(
-      (t: any) => Array.isArray(t.lyrics) && t.lyrics.length >= 4
-    );
-
-    if (validTracks.length < 4) {
       return NextResponse.json(
-        { error: 'Playlist needs at least 4 tracks with lyrics to generate game rounds.' },
+        { error: 'Playlist ID is required.' },
         { status: 400 }
       );
     }
 
-    // 1. Select target track from this playlist
-    // (don't serve the same song twice in a row when there's a choice)
-    const pool = validTracks.filter((t: any) => t.id !== exclude);
-    const candidates = pool.length > 0 ? pool : validTracks;
-    const targetTrack = candidates[Math.floor(Math.random() * candidates.length)];
+    // RLS ensures the playlist belongs to the authenticated user.
+    const playlist = await getPlaylist(playlistId);
 
-    // 2. Select 3 distractor tracks strictly from the same playlist
-    const otherTracks = validTracks.filter((t: any) => t.id !== targetTrack.id);
+    if (!playlist) {
+      return NextResponse.json(
+        { error: 'Playlist not found.' },
+        { status: 404 }
+      );
+    }
+
+    // Only use lyric lines that are authorized to be stored and used.
+    const validTracks = playlist.tracks.filter(
+      (track) => track.hasLyrics
+    );
+
+    if (validTracks.length < 4) {
+      return NextResponse.json(
+        {
+          error:
+            'This playlist does not have at least 4 tracks with usable authorized lyric data.',
+        },
+        { status: 400 }
+      );
+    }
+
+    // 1. Select target track.
+    const pool = validTracks.filter((track) => track.id !== exclude);
+    const candidates = pool.length > 0 ? pool : validTracks;
+
+    let targetTrack = candidates[
+      Math.floor(Math.random() * candidates.length)
+    ];
+
+    let lyrics: string[] = [];
+
+    try {
+      lyrics = await fetchLyrics(
+        targetTrack.title,
+        targetTrack.artist
+      );
+    } catch (error) {
+      console.error('Failed to fetch lyrics:', error);
+    }
+
+    if (!lyrics || lyrics.length < 4) {
+      return NextResponse.json(
+        { error: 'Could not retrieve lyrics for this round. Please try again.' },
+        { status: 503 }
+      );
+    }
+
+    // 2. Select 3 distractors from the same playlist.
+    const otherTracks = validTracks.filter(
+      (track) => track.id !== targetTrack.id
+    );
+
     const distractors = shuffle(otherTracks).slice(0, 3);
 
-    // 3. Create shuffled multiple choice options
+    // 3. Create multiple-choice options.
     const options = shuffle([
-      { title: targetTrack.title, artist: targetTrack.artist },
-      ...distractors.map((t: any) => ({ title: t.title, artist: t.artist })),
+      {
+        title: targetTrack.title,
+        artist: targetTrack.artist,
+      },
+      ...distractors.map((track) => ({
+        title: track.title,
+        artist: track.artist,
+      })),
     ]);
 
-    // 4. Extract snippet for Mode 1 (2 consecutive lines from target track lyrics)
-    const lyrics: string[] = targetTrack.lyrics ?? [];
-    const snippetIndex = Math.floor(Math.random() * (lyrics.length - 1));
-    const snippet = lyrics.slice(snippetIndex, snippetIndex + 2).join(' / ');
+    // 4. Create the Mode 1 snippet.
+    const snippetIndex = Math.floor(
+      Math.random() * (lyrics.length - 1)
+    );
 
-    // 5. Extract prompt line & next line for Mode 2 (Finish the Lyric)
-    // Prefer lines that make a fair question: a prompt with some substance and
-    // an answer of 3-14 words (not a one-word "Yeah" or a whole paragraph).
+    const snippet = lyrics
+      .slice(snippetIndex, snippetIndex + 2)
+      .join(' / ');
+
+    // 5. Create the Mode 2 question.
     const good: number[] = [];
+
     for (let i = 0; i < lyrics.length - 1; i++) {
       const answerWords = wordCount(lyrics[i + 1]);
-      if (answerWords >= 3 && answerWords <= 14 && wordCount(lyrics[i]) >= 2) good.push(i);
+
+      if (
+        answerWords >= 3 &&
+        answerWords <= 14 &&
+        wordCount(lyrics[i]) >= 2
+      ) {
+        good.push(i);
+      }
     }
-    const choices = good.length > 0 ? good : Array.from({ length: lyrics.length - 1 }, (_, i) => i);
-    const lineIndex = choices[Math.floor(Math.random() * choices.length)];
+
+    const choices =
+      good.length > 0
+        ? good
+        : Array.from(
+            { length: lyrics.length - 1 },
+            (_, i) => i
+          );
+
+    const lineIndex =
+      choices[Math.floor(Math.random() * choices.length)];
+
     const promptLine = lyrics[lineIndex];
     const nextPhrase = lyrics[lineIndex + 1];
-    const contextLines = lyrics.slice(Math.max(0, lineIndex - 2), lineIndex); // up to 2 lines before the prompt
+
+    const contextLines = lyrics.slice(
+      Math.max(0, lineIndex - 2),
+      lineIndex
+    );
 
     return NextResponse.json({
       targetTrack: {
@@ -89,8 +169,12 @@ export async function GET(req: Request) {
         contextLines,
       },
     });
-  } catch (err: any) {
+  } catch (err) {
     console.error('Error in /api/game GET route:', err);
-    return NextResponse.json({ error: 'Failed to generate game round' }, { status: 500 });
+
+    return NextResponse.json(
+      { error: 'Failed to generate game round.' },
+      { status: 500 }
+    );
   }
 }
