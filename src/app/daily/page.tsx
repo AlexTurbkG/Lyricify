@@ -1,5 +1,6 @@
 'use client';
 
+import { recordAnswer } from '@/lib/recordAnswer';
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
@@ -129,6 +130,14 @@ export default function DailyPage() {
   const handleAnswer = (isCorrect: boolean, points?: number) => {
     if (!payload || index >= DAILY_ROUNDS) return;
     const earned = points ?? (isCorrect ? 100 : 0);
+    const answered = payload.rounds[index];
+    void recordAnswer({
+      source: 'daily',
+      mode: answered.mode,
+      track: answered.track,
+      isCorrect,
+      points,
+    });
     const next = {
       ...results,
       [payload.date]: {

@@ -1,5 +1,6 @@
 'use client';
 
+import { recordAnswer } from '@/lib/recordAnswer';
 import { useEffect, useRef, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
@@ -100,8 +101,18 @@ export default function GameRoom() {
     };
   }, [id, round, attempt]);
 
-  const handleAnswer = (isCorrect: boolean, points?: number) => {
+    const handleAnswer = (isCorrect: boolean, points?: number) => {
     const earned = points ?? (isCorrect ? 100 : 0);
+    if (gameData) {
+      void recordAnswer({
+        source: 'playlist',
+        playlistId: id,
+        mode: mode === 1 ? 'choice' : 'finish',
+        track: gameData.targetTrack,
+        isCorrect,
+        points,
+      });
+    }
     setScore((prev) => prev + earned);
     // The streak keeps going as long as the round earned points (a "so close" counts).
     setStreak((prev) => (earned > 0 ? prev + 1 : 0));

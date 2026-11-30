@@ -4,7 +4,7 @@
 import { signOut } from '@/app/auth/actions';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Sparkles, Music, Play, Trash2, ListMusic, CalendarDays } from 'lucide-react';
+import { Sparkles, Music, Play, Trash2, ListMusic, CalendarDays, Trophy } from 'lucide-react';
 
 interface SavedPlaylist {
   id: string;
@@ -100,14 +100,22 @@ export default function Home() {
         <p className="text-gray-400 max-w-md mx-auto text-sm">
           Paste any public Spotify playlist link, extract track lyrics, and test your music memory.
         </p>
-        <form action={signOut}>
-          <button
-            type="submit"
-            className="rounded-full border border-white/20 px-4 py-2 text-sm text-white hover:bg-white/10 transition"
+                <div className="flex items-center justify-center gap-3">
+          <Link
+            href="/stats"
+            className="flex items-center gap-2 rounded-full border border-[#1DB954]/40 px-4 py-2 text-sm text-[#1DB954] hover:bg-[#1DB954]/10 transition"
           >
-            Log out
-          </button>
-        </form>
+            <Trophy className="h-4 w-4" /> Stats
+          </Link>
+          <form action={signOut}>
+            <button
+              type="submit"
+              className="rounded-full border border-white/20 px-4 py-2 text-sm text-white hover:bg-white/10 transition"
+            >
+              Log out
+            </button>
+          </form>
+        </div>
       </div>
             <Link
         href="/daily"
