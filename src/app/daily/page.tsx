@@ -48,6 +48,40 @@ function saveResults(results: Record<string, DailyResult>) {
   }
 }
 
+// Finished days this account has on the server. Empty when logged out or
+// offline, in which case the game just uses this device's localStorage.
+async function fetchServerResults(): Promise<Record<string, DailyResult>> {
+  try {
+    const res = await fetch('/api/daily/results', { cache: 'no-store' });
+    if (!res.ok) return {};
+    const json = await res.json().catch(() => null);
+    const results = json?.results;
+    return results && typeof results === 'object' && !Array.isArray(results) ? results : {};
+  } catch {
+    return {};
+  }
+}
+
+// Saves finished days to the server. The server keeps the first result per
+// day and ignores repeats, so calling this more than once is harmless.
+function submitResults(entries: { date: string; result: DailyResult }[]): Promise<void> {
+  if (entries.length === 0) return Promise.resolve();
+  return fetch('/api/daily/results', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      results: entries.map(({ date, result }) => ({
+        date,
+        squares: result.squares.join(''),
+        points: result.points,
+      })),
+    }),
+    keepalive: true,
+  })
+    .then(() => undefined)
+    .catch(() => undefined);
+}
+
 function isPayload(d: any): d is DailyPayload {
   return (
     !!d &&
@@ -109,8 +143,25 @@ export default function DailyPage() {
           setError('The daily API returned an unexpected response.');
           return;
         }
-        setResults(loadResults());
+                // Merge this device's history with the account's. A finished day on
+        // the server wins, so a day finished on your phone shows as done on
+        // your laptop too. Waiting for it before showing round 1 stops a
+        // finished day from flashing a playable round.
+        const local = loadResults();
+        const server = await fetchServerResults();
+        if (cancelled) return;
+
+        const merged = { ...local, ...server };
+        saveResults(merged);
+        setResults(merged);
         setPayload(data);
+
+        // One-time upload of finished days that only exist on this device.
+        void submitResults(
+          Object.entries(local)
+            .filter(([date, r]) => r.squares.length >= DAILY_ROUNDS && !server[date])
+            .map(([date, result]) => ({ date, result }))
+        );
       } catch {
         if (!cancelled) setError('Network error while loading the daily challenge.');
       }
@@ -147,6 +198,11 @@ export default function DailyPage() {
     };
     setResults(next);
     saveResults(next);
+
+    // On the last round, save the finished day to the account.
+    if (next[payload.date].squares.length >= DAILY_ROUNDS) {
+      void submitResults([{ date: payload.date, result: next[payload.date] }]);
+    }
   };
 
   const handleShare = async () => {

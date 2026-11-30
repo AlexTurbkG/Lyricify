@@ -1,7 +1,9 @@
 import { NextResponse } from 'next/server';
 import { fetchLyrics } from '@/lib/lyrics';
+import { fetchPreviewUrl } from '@/lib/preview';
 import { wordCount } from '@/lib/lyricScoring';
 import { DAILY_POOL, type PoolTrack } from '@/lib/dailyPool';
+import { createAdminClient } from '@/lib/supabase/admin';
 import {
   DAILY_ROUNDS,
   dayNumber,
@@ -11,7 +13,6 @@ import {
   type DailyPayload,
   type DailyRound,
 } from '@/lib/daily';
-import { fetchPreviewUrl } from '@/lib/preview';
 
 // Fetching lyrics for a cold day can take a few seconds.
 export const maxDuration = 30;
@@ -85,13 +86,11 @@ async function buildDaily(date: string): Promise<DailyRound[]> {
     });
   }
 
-    if (rounds.length < DAILY_ROUNDS) {
+  if (rounds.length < DAILY_ROUNDS) {
     throw new Error(`Only found lyrics for ${rounds.length} of ${DAILY_ROUNDS} daily rounds`);
   }
 
-  // Previews are optional: a miss just means no player for that round. It
-  // never changes which songs are picked, so every player still gets the
-  // same daily.
+  // Previews are optional: a miss just means no player for that round.
   await Promise.all(
     rounds.map(async (r) => {
       r.track.previewUrl = await fetchPreviewUrl(r.track.title, r.track.artist).catch(() => null);
@@ -101,17 +100,50 @@ async function buildDaily(date: string): Promise<DailyRound[]> {
   return rounds;
 }
 
-// One build per day per server instance; concurrent requests share it.
-// Failures are not cached, so the next request retries.
-const cache = new Map<string, Promise<DailyRound[]>>();
+// ---- Storage ----------------------------------------------------------------
+
+type Db = ReturnType<typeof createAdminClient>;
+
+async function readRounds(db: Db, date: string): Promise<DailyRound[] | null> {
+  const { data, error } = await db
+    .from('daily_challenges')
+    .select('rounds')
+    .eq('date', date)
+    .maybeSingle();
+
+  if (error) throw error;
+  const rounds = data?.rounds;
+  return Array.isArray(rounds) && rounds.length === DAILY_ROUNDS ? (rounds as DailyRound[]) : null;
+}
+
+// The database is the single source of truth. If today's row exists, serve
+// it. Otherwise build the puzzle and save it. If two server instances build
+// at the same moment, the primary key lets only one insert win, and both
+// then serve the stored row, so every player gets identical rounds.
+async function loadOrCreate(date: string): Promise<DailyRound[]> {
+  const db = createAdminClient();
+
+  const existing = await readRounds(db, date);
+  if (existing) return existing;
+
+  const built = await buildDaily(date);
+
+  const { error } = await db
+    .from('daily_challenges')
+    .upsert({ date, number: dayNumber(date), rounds: built }, { onConflict: 'date', ignoreDuplicates: true });
+  if (error) throw error;
+
+  return (await readRounds(db, date)) ?? built;
+}
+
+// Concurrent requests inside one server instance share a single build.
+const inflight = new Map<string, Promise<DailyRound[]>>();
 
 function getDaily(date: string): Promise<DailyRound[]> {
-  let pending = cache.get(date);
+  let pending = inflight.get(date);
   if (!pending) {
-    pending = buildDaily(date);
-    cache.set(date, pending);
-    pending.catch(() => cache.delete(date));
-    for (const key of cache.keys()) if (key !== date) cache.delete(key); // drop old days
+    pending = loadOrCreate(date).finally(() => inflight.delete(date));
+    inflight.set(date, pending);
   }
   return pending;
 }
