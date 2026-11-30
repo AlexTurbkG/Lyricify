@@ -1,9 +1,10 @@
 'use client';
 
+
 import { signOut } from '@/app/auth/actions';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Sparkles, Music, Play, Trash2, ListMusic } from 'lucide-react';
+import { Sparkles, Music, Play, Trash2, ListMusic, CalendarDays } from 'lucide-react';
 
 interface SavedPlaylist {
   id: string;
@@ -108,7 +109,21 @@ export default function Home() {
           </button>
         </form>
       </div>
-
+            <Link
+        href="/daily"
+        className="mx-auto flex max-w-xl items-center gap-4 rounded-2xl border border-[#1DB954]/30 bg-[#1DB954]/10 p-4 transition hover:bg-[#1DB954]/20"
+      >
+        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#1DB954] text-black">
+          <CalendarDays className="h-6 w-6" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block font-extrabold text-white">Daily Challenge</span>
+          <span className="block text-xs text-gray-300">
+            5 new rounds every day, the same for everyone. Keep your streak alive.
+          </span>
+        </span>
+        <Play className="h-5 w-5 shrink-0 fill-[#1DB954] text-[#1DB954]" />
+      </Link>
       <div className="max-w-xl mx-auto space-y-3">
         <form onSubmit={handleImport} className="flex flex-col sm:flex-row gap-3">
           <input
