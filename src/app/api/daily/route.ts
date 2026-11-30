@@ -11,6 +11,7 @@ import {
   type DailyPayload,
   type DailyRound,
 } from '@/lib/daily';
+import { fetchPreviewUrl } from '@/lib/preview';
 
 // Fetching lyrics for a cold day can take a few seconds.
 export const maxDuration = 30;
@@ -84,9 +85,19 @@ async function buildDaily(date: string): Promise<DailyRound[]> {
     });
   }
 
-  if (rounds.length < DAILY_ROUNDS) {
+    if (rounds.length < DAILY_ROUNDS) {
     throw new Error(`Only found lyrics for ${rounds.length} of ${DAILY_ROUNDS} daily rounds`);
   }
+
+  // Previews are optional: a miss just means no player for that round. It
+  // never changes which songs are picked, so every player still gets the
+  // same daily.
+  await Promise.all(
+    rounds.map(async (r) => {
+      r.track.previewUrl = await fetchPreviewUrl(r.track.title, r.track.artist).catch(() => null);
+    })
+  );
+
   return rounds;
 }
 

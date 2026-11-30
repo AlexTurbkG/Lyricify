@@ -15,7 +15,7 @@ export type Square = 'g' | 'y' | 'r';
 
 export interface DailyRound {
   mode: 'choice' | 'finish';
-  track: { id: string; title: string; artist: string };
+  track: { id: string; title: string; artist: string; previewUrl?: string | null };
   choice?: { snippet: string; options: { title: string; artist: string }[] };
   finish?: { promptLine: string; nextPhrase: string; contextLines: string[] };
 }

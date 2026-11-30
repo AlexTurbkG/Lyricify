@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
-import { ArrowLeft, CalendarDays, Check, Flame, RotateCw, Share2 } from 'lucide-react';
+import { ArrowLeft, CalendarDays, Check, Flame, RotateCw, Share2, Volume2 } from 'lucide-react';
 import MultipleChoice from '@/components/MultipleChoice';
 import FinishLyric from '@/components/FinishLyric';
 import ThemeBackdrop from '@/components/ThemeBackdrop';
@@ -18,6 +18,7 @@ import {
   type DailyResult,
   type Square,
 } from '@/lib/daily';
+
 
 const STORAGE_KEY = 'lyricify:daily:v1';
 const EMPTY: DailyResult = { squares: [], points: 0 };
@@ -263,8 +264,19 @@ export default function DailyPage() {
               {streak >= 2 ? `🔥 ${streak}-day streak · ` : ''}Next challenge in <Countdown />
             </p>
           </motion.div>
-        ) : round ? (
+                ) : round ? (
           <div className="w-full max-w-xl space-y-4">
+            {round.track.previewUrl && (
+              <div
+                key={`audio-${index}`}
+                className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-black/35 p-3 backdrop-blur-md"
+              >
+                <div className="flex items-center gap-2 text-sm text-gray-300">
+                  <Volume2 className="h-4 w-4" style={{ color: 'var(--accent)' }} aria-hidden /> Audio preview
+                </div>
+                <audio controls preload="metadata" src={round.track.previewUrl} className="h-8 max-w-[200px]" />
+              </div>
+            )}
             {round.mode === 'choice' && round.choice ? (
               <MultipleChoice
                 key={index}
