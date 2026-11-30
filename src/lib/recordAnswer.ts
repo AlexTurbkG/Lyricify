@@ -2,7 +2,7 @@ import { squareFor } from '@/lib/daily';
 
 interface RecordInput {
   source: 'playlist' | 'daily' | 'practice';
-  mode: 'choice' | 'finish';
+  mode: 'choice' | 'finish' | 'artist';
   playlistId?: string;
   track: { id: string; title: string; artist: string };
   isCorrect: boolean;

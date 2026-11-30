@@ -9,16 +9,19 @@ import FinishLyric from '@/components/FinishLyric';
 import ThemeBackdrop from '@/components/ThemeBackdrop';
 import { useAlbumTheme, themeStyle } from '@/lib/albumTheme';
 import { ArrowLeft, Volume2, RotateCw, Flame } from 'lucide-react';
+import GuessArtist from '@/components/GuessArtist';
 
 interface GameData {
   targetTrack: { id: string; title: string; artist: string; albumArt?: string; previewUrl?: string | null };
   mode1: { snippet: string; options: { title: string; artist: string }[] };
   mode2: { promptLine: string; nextPhrase: string; contextLines?: string[] };
+  mode3?: { snippet: string; correctArtist: string; options: string[] } | null;
 }
 
 const MODES = [
   { id: 1, label: 'Multiple choice' },
   { id: 2, label: 'Finish the lyric' },
+  { id: 3, label: 'Guess the artist' },
 ] as const;
 
 // Any 200 response that isn't shaped like a game round (e.g. a JSON array from
@@ -56,7 +59,7 @@ export default function GameRoom() {
   const router = useRouter();
   const [gameData, setGameData] = useState<GameData | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [mode, setMode] = useState<1 | 2>(1);
+  const [mode, setMode] = useState<1 | 2 | 3>(1);
   const [score, setScore] = useState(0);
   const [streak, setStreak] = useState(0);
   const [round, setRound] = useState(1);
@@ -107,7 +110,7 @@ export default function GameRoom() {
       void recordAnswer({
         source: 'playlist',
         playlistId: id,
-        mode: mode === 1 ? 'choice' : 'finish',
+        mode: mode === 1 ? 'choice' : mode === 2 ? 'finish' : 'artist',
         track: gameData.targetTrack,
         isCorrect,
         points,
@@ -149,7 +152,7 @@ export default function GameRoom() {
             </div>
           </div>
 
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex rounded-full border border-white/10 bg-black/40 p-1 text-sm backdrop-blur">
               {MODES.map((m) => (
                 <button
@@ -221,7 +224,32 @@ export default function GameRoom() {
               </div>
             )}
 
-            {mode === 1 ? (
+              {mode === 3 ? (
+              gameData.mode3 ? (
+                <GuessArtist
+                  key={round}
+                  snippet={gameData.mode3.snippet}
+                  correctArtist={gameData.mode3.correctArtist}
+                  options={gameData.mode3.options}
+                  songTitle={gameData.targetTrack.title}
+                  albumArt={gameData.targetTrack.albumArt}
+                  onAnswer={handleAnswer}
+                />
+              ) : (
+                <div className="space-y-4 rounded-3xl border border-white/10 bg-black/35 p-6 text-center backdrop-blur-md">
+                  <p className="text-sm text-gray-300">
+                    Guess the artist needs at least 4 different artists in the playlist, and this one doesn&apos;t have
+                    enough.
+                  </p>
+                  <button
+                    onClick={() => setMode(1)}
+                    className="rounded-full bg-white/[0.08] px-5 py-2.5 text-sm font-bold text-white transition hover:bg-white/[0.14]"
+                  >
+                    Switch to multiple choice
+                  </button>
+                </div>
+              )
+            ) : mode === 1 ? (
               // The song's name and cover stay hidden until the player answers.
               <MultipleChoice
                 key={round}

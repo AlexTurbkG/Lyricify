@@ -109,11 +109,12 @@ export default function StatsPage() {
 
           <section className="space-y-3">
             <h2 className="text-lg font-bold">By mode</h2>
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid gap-3 sm:grid-cols-3">
               {(
                 [
                   ['Multiple choice', stats.byMode.choice],
                   ['Finish the lyric', stats.byMode.finish],
+                  ['Guess the artist', stats.byMode.artist],
                 ] as const
               ).map(([label, b]) => (
                 <div key={label} className="space-y-2 rounded-xl border border-white/5 bg-[#181818] p-4">

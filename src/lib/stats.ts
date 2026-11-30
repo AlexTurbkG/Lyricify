@@ -3,7 +3,7 @@
 import type { DailyRound } from './daily';
 
 export type Source = 'playlist' | 'daily' | 'practice';
-export type Mode = 'choice' | 'finish';
+export type Mode = 'choice' | 'finish' | 'artist';
 export type Result = 'correct' | 'close' | 'wrong';
 
 // A row of the `answers` table, as returned by Supabase.
@@ -53,30 +53,33 @@ export interface TrackStat {
 export function trackStats(rowsNewestFirst: AnswerRow[]): TrackStat[] {
   const acc = new Map<string, { stat: TrackStat; weight: number; miss: number }>();
 
-  for (const r of rowsNewestFirst) {
-    let e = acc.get(r.track_id);
-    if (!e) {
-      e = {
-        stat: {
-          trackId: r.track_id,
-          title: r.title,
-          artist: r.artist,
-          attempts: 0,
-          correct: 0,
-          close: 0,
-          wrong: 0,
-          weakness: 0,
-        },
-        weight: 0,
-        miss: 0,
-      };
-      acc.set(r.track_id, e);
-    }
-    const w = Math.pow(DECAY, e.stat.attempts);
-    e.weight += w;
-    e.miss += w * MISS_WEIGHT[r.result];
-    e.stat.attempts++;
-    e.stat[r.result]++;
+    for (const r of rowsNewestFirst) {
+      // Artist guesses don't say whether you know the lyric, and practice can't
+      // drill them, so they stay out of the weak-spot list.
+      if (r.mode === 'artist') continue;
+      let e = acc.get(r.track_id);
+      if (!e) {
+        e = {
+          stat: {
+            trackId: r.track_id,
+            title: r.title,
+            artist: r.artist,
+            attempts: 0,
+            correct: 0,
+            close: 0,
+            wrong: 0,
+            weakness: 0,
+          },
+          weight: 0,
+          miss: 0,
+        };
+        acc.set(r.track_id, e);
+      }
+      const w = Math.pow(DECAY, e.stat.attempts);
+      e.weight += w;
+      e.miss += w * MISS_WEIGHT[r.result];
+      e.stat.attempts++;
+      e.stat[r.result]++;
   }
 
   return [...acc.values()].map(({ stat, weight, miss }) => ({
@@ -187,6 +190,7 @@ export function computeStats(
     byMode: {
       choice: bucket(scored.filter((r) => r.mode === 'choice')),
       finish: bucket(scored.filter((r) => r.mode === 'finish')),
+      artist: bucket(scored.filter((r) => r.mode === 'artist')),
     },
     bySource: {
       playlist: bucket(rowsNewestFirst.filter((r) => r.source === 'playlist')),

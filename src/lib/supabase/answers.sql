@@ -3,7 +3,7 @@ create table if not exists public.answers (
   id          bigint generated always as identity primary key,
   user_id     uuid not null default auth.uid() references auth.users (id) on delete cascade,
   source      text not null check (source in ('playlist', 'daily', 'practice')),
-  mode        text not null check (mode in ('choice', 'finish')),
+  mode        text not null check (mode in ('choice', 'finish', 'artist')),
   -- Kept as plain text with no foreign key, so it works whatever type playlists.id is.
   playlist_id text,
   track_id    text not null,
@@ -33,4 +33,8 @@ create policy "answers: delete own"
 
 grant select, insert, delete on public.answers to authenticated;
 grant usage, select on all sequences in schema public to authenticated;
+
+alter table public.answers drop constraint if exists answers_mode_check;
+alter table public.answers
+  add constraint answers_mode_check check (mode in ('choice', 'finish', 'artist'));
 -- No update policy on purpose: answers are append-only.

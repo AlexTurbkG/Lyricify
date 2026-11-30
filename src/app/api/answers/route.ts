@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 
 const SOURCES = new Set(['playlist', 'daily', 'practice']);
-const MODES = new Set(['choice', 'finish']);
+const MODES = new Set(['choice', 'finish', 'artist']);
 const RESULTS = new Set(['correct', 'close', 'wrong']);
 
 const text = (v: unknown, max: number): string | null =>

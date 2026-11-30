@@ -7,6 +7,9 @@ import { fetchLyrics } from '@/lib/lyrics';
 const wordCount = (s: string) =>
   s.trim().split(/\s+/).filter(Boolean).length;
 
+// Spotify joins credited artists with ", ", so the first one is the main act.
+const primaryArtist = (artist: string) => artist.split(',')[0].trim();
+
 function shuffle<T>(array: T[]): T[] {
   return [...array].sort(() => Math.random() - 0.5);
 }
@@ -151,6 +154,31 @@ export async function GET(req: Request) {
       lineIndex
     );
 
+        // 6. Create the Mode 3 question (guess the artist). It needs 4 different
+    // main artists among the playable tracks; otherwise it's left out.
+    const targetArtist = primaryArtist(targetTrack.artist);
+    const otherArtists = new Map<string, string>();
+
+    for (const track of validTracks) {
+      const name = primaryArtist(track.artist);
+      const key = name.toLowerCase();
+      if (name && key !== targetArtist.toLowerCase() && !otherArtists.has(key)) {
+        otherArtists.set(key, name);
+      }
+    }
+
+    const mode3 =
+      targetArtist && otherArtists.size >= 3
+        ? {
+            snippet,
+            correctArtist: targetArtist,
+            options: shuffle([
+              targetArtist,
+              ...shuffle([...otherArtists.values()]).slice(0, 3),
+            ]),
+          }
+        : null;
+
     return NextResponse.json({
       targetTrack: {
         id: targetTrack.id,
@@ -168,6 +196,7 @@ export async function GET(req: Request) {
         nextPhrase,
         contextLines,
       },
+      mode3,
     });
   } catch (err) {
     console.error('Error in /api/game GET route:', err);
