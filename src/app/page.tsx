@@ -1,6 +1,7 @@
 'use client';
 
 
+import ChallengeButton from '@/components/ChallengeButton';
 import { signOut } from '@/app/auth/actions';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
@@ -138,6 +139,7 @@ export default function Home() {
         </span>
         <Play className="h-5 w-5 shrink-0 fill-[#1DB954] text-[#1DB954]" />
       </Link>
+      <ChallengeButton source="pool" variant="card" />
       <div className="max-w-xl mx-auto space-y-3">
         <form onSubmit={handleImport} className="flex flex-col sm:flex-row gap-3">
           <input
@@ -233,6 +235,7 @@ export default function Home() {
                   >
                     <Play className="w-3.5 h-3.5 fill-current" /> Play Game
                   </Link>
+                  <ChallengeButton source="playlist" playlistId={pl.id} />
                 </div>
               </div>
             ))}
