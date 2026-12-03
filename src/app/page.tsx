@@ -4,7 +4,7 @@
 import { signOut } from '@/app/auth/actions';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Sparkles, Music, Play, Trash2, ListMusic, CalendarDays, Trophy } from 'lucide-react';
+import { Sparkles, Music, Play, Trash2, ListMusic, CalendarDays, Trophy, User } from 'lucide-react';
 
 interface SavedPlaylist {
   id: string;
@@ -106,6 +106,12 @@ export default function Home() {
             className="flex items-center gap-2 rounded-full border border-[#1DB954]/40 px-4 py-2 text-sm text-[#1DB954] hover:bg-[#1DB954]/10 transition"
           >
             <Trophy className="h-4 w-4" /> Stats
+          </Link>
+          <Link
+            href="/profile"
+            className="flex items-center gap-2 rounded-full border border-white/20 px-4 py-2 text-sm text-white hover:bg-white/10 transition"
+          >
+            <User className="h-4 w-4" /> Profile
           </Link>
           <form action={signOut}>
             <button
