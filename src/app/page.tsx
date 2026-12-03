@@ -5,6 +5,8 @@ import ChallengeButton from '@/components/ChallengeButton';
 import { signOut } from '@/app/auth/actions';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { takePendingChallenge } from '@/lib/pendingChallenge';
 import { Sparkles, Music, Play, Trash2, ListMusic, CalendarDays, Trophy, User } from 'lucide-react';
 
 interface SavedPlaylist {
@@ -17,6 +19,13 @@ interface SavedPlaylist {
 
 export default function Home() {
   const [url, setUrl] = useState('');
+    const router = useRouter();
+
+  // Someone who opened a challenge link before logging in is sent back to it.
+  useEffect(() => {
+    const code = takePendingChallenge();
+    if (code) router.replace(`/c/${code}`);
+  }, [router]);
   const [playlists, setPlaylists] = useState<SavedPlaylist[]>([]);
   const [initialLoading, setInitialLoading] = useState(true);
   const [loading, setLoading] = useState(false);

@@ -103,6 +103,7 @@ export async function buildState(g: OpenChallenge): Promise<ChallengeState> {
       expired: new Date(challenge.expiresAt).getTime() <= Date.now(),
       creator: profiles.get(challenge.creatorId) ?? null,
       playerCount,
+      isCreator: challenge.creatorId === g.userId,
     },
     me: player
       ? {

@@ -123,6 +123,7 @@ export interface ChallengeState {
     expired: boolean;
     creator: PlayerSummary | null;
     playerCount: number;
+    isCreator: boolean;
   };
   me: null | { finished: boolean; answered: number; totalPoints: number; squares: string };
   round: PublicRound | null; // null before joining and after finishing
