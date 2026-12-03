@@ -103,3 +103,41 @@ export function normalizeCode(raw: unknown): string | null {
   const code = raw.trim().toUpperCase();
   return CODE_PATTERN.test(code) ? code : null;
 }
+
+// ---- API payloads shared by the routes and the pages ------------------------
+
+export interface PlayerSummary {
+  displayName: string;
+  avatarEmoji: string;
+  avatarColor: string;
+}
+
+// Everything a page needs to show a challenge. `round` is only the round to
+// play right now: later rounds are never sent, so nobody can read ahead.
+export interface ChallengeState {
+  challenge: {
+    code: string;
+    sourceName: string;
+    roundCount: number;
+    expiresAt: string;
+    expired: boolean;
+    creator: PlayerSummary | null;
+    playerCount: number;
+  };
+  me: null | { finished: boolean; answered: number; totalPoints: number; squares: string };
+  round: PublicRound | null; // null before joining and after finishing
+  hint: string | null; // set again after a refresh if the hint was already used
+}
+
+// The server's verdict on one guess, plus what to show afterwards.
+export interface AnswerOutcome {
+  round: number;
+  result: 'correct' | 'close' | 'wrong';
+  points: number;
+  hintUsed: boolean;
+  reveal: RoundReveal;
+  totalPoints: number;
+  squares: string;
+  finished: boolean;
+  nextRound: PublicRound | null;
+}
